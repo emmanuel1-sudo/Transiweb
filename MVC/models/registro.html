@@ -1,131 +1,412 @@
+
 <!doctype html>
 <html lang="es">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Crear cuenta — Transiweb</title>
 
-    <!-- Fuentes -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- FUENTES -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
     <link
-      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap"
-      rel="stylesheet"
-    />
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap"
+        rel="stylesheet"
+    >
 
-    <!-- CSS principal -->
-    <link rel="stylesheet" href="/vista/style/styles.css" />
-  </head>
+    <!-- CSS PRINCIPAL -->
+    <link rel="stylesheet" href="/vista/style/styles.css">
 
-  <body>
+    <!-- DISEÑO DEL REGISTRO -->
+    <style>
+
+        /* FONDO CON IMAGEN */
+        .registro-fondo {
+            width: 100%;
+            min-height: calc(100vh - 80px);
+
+            padding: 45px 7%;
+
+            display: flex;
+            justify-content: flex-start;
+            align-items: center;
+
+            box-sizing: border-box;
+
+            background-image:
+                linear-gradient(
+                    rgba(15, 27, 51, 0.35),
+                    rgba(15, 27, 51, 0.40)
+                ),
+                url("/vista/imagenes/registro.jpg");
+
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        /* FORMULARIO SIN CUADRO */
+        .registro-fondo .registro {
+            display: block !important;
+
+            width: 100% !important;
+            max-width: 440px !important;
+
+            margin: 0 !important;
+            padding: 0 !important;
+
+            background: transparent !important;
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+
+            box-sizing: border-box;
+        }
+
+        /* CONTENIDO TRANSPARENTE */
+        .registro-fondo .registro-contenido {
+            display: block !important;
+
+            width: 100% !important;
+            max-width: none !important;
+
+            margin: 0 !important;
+            padding: 0 !important;
+
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+
+            box-sizing: border-box;
+        }
+
+        /* TEXTO SUPERIOR */
+        .registro-fondo .section-eyebrow {
+            display: inline-block;
+            color: #ffffff;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        /* TÍTULO */
+        .registro-fondo h1 {
+            color: #ffffff !important;
+
+            font-family: "Space Grotesk", sans-serif;
+            font-size: 32px;
+            line-height: 1.25;
+
+            margin: 8px 0 12px;
+        }
+
+        /* DESCRIPCIÓN */
+        .registro-fondo p {
+            color: #ffffff !important;
+
+            font-size: 15px;
+            line-height: 1.5;
+
+            margin-bottom: 25px;
+        }
+
+        /* FORMULARIO */
+        .registro-fondo form {
+            display: block !important;
+
+            width: 100% !important;
+            max-width: none !important;
+
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        /* CAMPOS */
+        .registro-fondo .campo {
+            display: block !important;
+
+            width: 100% !important;
+            max-width: none !important;
+
+            margin-bottom: 20px !important;
+        }
+
+        /* ETIQUETAS */
+        .registro-fondo .campo label {
+            display: block !important;
+
+            color: #16858b !important;
+
+            font-size: 14px;
+            font-weight: 600;
+
+            margin-bottom: 8px;
+        }
+
+        /* INPUTS */
+        .registro-fondo .campo input {
+            display: block !important;
+
+            width: 100% !important;
+            max-width: none !important;
+            min-width: 0 !important;
+
+            min-height: 46px;
+
+            padding: 12px 15px;
+
+            color: #333333;
+            background: #ffffff !important;
+
+            border: 1px solid #d1d5db;
+            border-radius: 3px;
+
+            box-sizing: border-box;
+
+            font-family: "Inter", sans-serif;
+            font-size: 14px;
+        }
+
+        .registro-fondo .campo input:focus {
+            outline: none;
+            border-color: #21858b;
+            box-shadow: 0 0 0 2px rgba(33, 133, 139, 0.15);
+        }
+
+        /* BOTÓN */
+        .registro-fondo .boton-registro {
+            display: block !important;
+
+            width: 100% !important;
+            max-width: none !important;
+
+            min-height: 48px;
+
+            margin-top: 12px;
+
+            color: #ffffff;
+            background: #218a32;
+
+            border: none;
+            border-radius: 4px;
+
+            font-size: 15px;
+            font-weight: 700;
+
+            cursor: pointer;
+        }
+
+        .registro-fondo .boton-registro:hover {
+            background: #19752a;
+        }
+
+        /* MENSAJES */
+        .registro-fondo #mensaje-registro {
+            width: 100%;
+            box-sizing: border-box;
+            color: #ffffff;
+        }
+
+        /* TABLET */
+        @media (max-width: 850px) {
+            .registro-fondo {
+                padding: 35px 6%;
+                background-position: center;
+            }
+
+            .registro-fondo .registro {
+                max-width: 440px !important;
+            }
+        }
+
+        /* CELULARES */
+        @media (max-width: 550px) {
+            .registro-fondo {
+                min-height: calc(100vh - 70px);
+
+                padding: 30px 11%;
+
+                justify-content: flex-start;
+
+                background-position: center;
+            }
+
+            .registro-fondo .registro {
+                max-width: 100% !important;
+            }
+
+            .registro-fondo h1 {
+                font-size: 27px;
+            }
+        }
+
+        /* CELULARES PEQUEÑOS */
+        @media (max-width: 380px) {
+            .registro-fondo {
+                padding: 25px 7%;
+            }
+
+            .registro-fondo h1 {
+                font-size: 24px;
+            }
+        }
+
+    </style>
+</head>
+
+<body>
+
     <!-- ENCABEZADO -->
     <header>
-      <div class="wrap nav">
-        <a href="/" class="brand">
-          <span class="dot"></span>
-          TRANSIWEB
-        </a>
+        <div class="wrap nav">
 
-        <a href="/inicio" class="volver-inicio"> Volver al inicio </a>
-      </div>
+            <a href="/" class="brand">
+                <span class="dot"></span>
+                TRANSIWEB
+            </a>
+
+            <a href="/inicio" class="volver-inicio">
+                Volver al inicio
+            </a>
+
+        </div>
     </header>
 
-    <!-- FORMULARIO DE REGISTRO -->
-    <main>
-      <section class="registro">
-        <div class="registro-contenido">
-          <span class="section-eyebrow"> Crear cuenta </span>
+    <!-- FONDO Y FORMULARIO -->
+    <main class="registro-fondo">
 
-          <h1>Regístrate en Transiweb</h1>
+        <section class="registro">
 
-          <p>Crea tu cuenta para acceder a las funciones de Transiweb.</p>
+            <div class="registro-contenido">
 
-          <form action="/registro" method="POST">
-            <div id="mensaje-registro" role="alert"></div>
+                <span class="section-eyebrow">
+                    Crear cuenta
+                </span>
 
-            <!-- NOMBRE -->
-            <div class="campo">
-              <label for="nombre"> Nombre completo </label>
+                <h1>
+                    Regístrate en Transiweb
+                </h1>
 
-              <input
-                type="text"
-                maxlength="30"
-                id="nombre"
-                name="nombre"
-                placeholder="Escribe tu nombre"
-                required
-              />
+                <p>
+                    Crea tu cuenta para acceder a las funciones de Transiweb.
+                </p>
+
+                <!-- FORMULARIO -->
+                <form action="/registrar" method="POST">
+
+                    <div id="mensaje-registro" role="alert"></div>
+
+                    <!-- NOMBRE -->
+                    <div class="campo">
+
+                        <label for="nombre">
+                            Nombre completo
+                        </label>
+
+                        <input
+                            type="text"
+                            maxlength="30"
+                            id="nombre"
+                            name="nombre"
+                            placeholder="Escribe tu nombre"
+                            required
+                        >
+
+                    </div>
+
+                    <!-- CORREO -->
+                    <div class="campo">
+
+                        <label for="correo">
+                            Correo electrónico
+                        </label>
+
+                        <input
+                            type="email"
+                            maxlength="30"
+                            id="correo"
+                            name="correo"
+                            placeholder="ejemplo@correo.com"
+                            required
+                        >
+
+                    </div>
+
+                    <!-- IDENTIFICACIÓN -->
+                    <div class="campo">
+
+                        <label for="identificacion">
+                            Identificación
+                        </label>
+
+                        <input
+                            type="text"
+                            maxlength="30"
+                            id="identificacion"
+                            name="identificacion"
+                            placeholder="Número de identificación"
+                            required
+                        >
+
+                    </div>
+
+                    <!-- CONTRASEÑA -->
+                    <div class="campo">
+
+                        <label for="password">
+                            Contraseña
+                        </label>
+
+                        <input
+                            type="password"
+                            maxlength="30"
+                            id="password"
+                            name="password"
+                            placeholder="Crea una contraseña"
+                            required
+                        >
+
+                    </div>
+
+                    <!-- BOTÓN -->
+                    <button
+                        type="submit"
+                        name="registrar"
+                        class="btn-primary boton-registro"
+                    >
+                        Crear cuenta
+                    </button>
+
+                </form>
+
             </div>
 
-            <!-- CORREO -->
-            <div class="campo">
-              <label for="correo"> Correo electrónico </label>
+        </section>
 
-              <input
-                type="email"
-                maxlength="30"
-                id="correo"
-                name="correo"
-                placeholder="ejemplo@correo.com"
-                required
-              />
-            </div>
-
-            <!-- IDENTIFICACIÓN -->
-            <div class="campo">
-              <label for="identificacion"> Identificación </label>
-
-              <input
-                type="text"
-                maxlength="30"
-                id="identificacion"
-                name="identificacion"
-                placeholder="Número de identificación"
-                required
-              />
-            </div>
-
-            <!-- CONTRASEÑA -->
-            <div class="campo">
-              <label for="password"> Contraseña </label>
-
-              <input
-                type="password"
-                maxlength="30"
-                id="password"
-                name="password"
-                placeholder="Crea una contraseña"
-                required
-              />
-            </div>
-
-            <!-- BOTÓN CREAR CUENTA -->
-            <button
-              type="submit"
-              name="registrar"
-              class="btn-primary boton-registro"
-            >
-              Crear cuenta
-            </button>
-          </form>
-        </div>
-      </section>
     </main>
 
     <!-- PIE DE PÁGINA -->
     <footer>
-      <div class="wrap">
-        <div class="foot-bottom">
-          <span> © 2026 Transiweb. Proyecto académico. </span>
+        <div class="wrap">
 
-          <span class="mono"> v1.0 — registro </span>
+            <div class="foot-bottom">
+
+                <span>
+                    © 2026 Transiweb. Proyecto académico.
+                </span>
+
+                <span class="mono">
+                    v1.0 — registro
+                </span>
+
+            </div>
+
         </div>
-      </div>
     </footer>
 
     <!-- JAVASCRIPT -->
     <script src="/control/registro.js"></script>
-  </body>
+
+</body>
 </html>
