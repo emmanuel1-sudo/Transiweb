@@ -17,7 +17,7 @@
   body{
     background: var(--paper);
     color: var(--navy);
-    font-family:'Inter', sans-serif;
+    font-family: sans-serif;
     line-height:1.5;
   }
 
