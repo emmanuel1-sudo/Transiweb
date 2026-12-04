@@ -1,20 +1,33 @@
+
 import os
 import uuid
 import hashlib
 import secrets
 import smtplib
 import ssl
+import bcrypt
 
 from pathlib import Path
-from dotenv import load_dotenv
-from flask import Blueprint, request, session, redirect, render_template_string
 from datetime import datetime, timedelta
 from email.message import EmailMessage
-from flask import current_app
-from werkzeug.utils import secure_filename
-from flask import Blueprint, request, session, redirect
-import bcrypt
+
+from dotenv import load_dotenv
+
+from flask import (
+    Blueprint,
+    request,
+    session,
+    redirect,
+    render_template_string,
+    current_app
+)
+
 from MVC.models.config.database import conectar_bd
+
+
+# =====================================================
+# CONFIGURACIÓN
+# =====================================================
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(BASE_DIR / ".env", override=True)
@@ -22,10 +35,13 @@ load_dotenv(BASE_DIR / ".env", override=True)
 auth = Blueprint("auth", __name__)
 
 
-
+# =====================================================
+# INICIO DE SESIÓN
+# =====================================================
 
 @auth.route("/login", methods=["POST"])
 def login():
+
     correo = request.form.get("correo", "").strip()
     password = request.form.get("password", "")
 
@@ -53,7 +69,7 @@ def login():
 
         if not usuario:
             return redirect("/login.html?error=credenciales")
-        
+
         hash_guardado = usuario["password"]
 
         if isinstance(hash_guardado, str):
@@ -74,6 +90,7 @@ def login():
             return redirect("/login.html?error=credenciales")
 
         session.clear()
+
         session["usuario_id"] = usuario["id"]
         session["usuario_nombre"] = usuario["nombre"]
         session["usuario_correo"] = usuario["correo"]
@@ -87,30 +104,40 @@ def login():
         return redirect("/panel_usuario")
 
     except Exception:
-        current_app.logger.exception("Error durante el inicio de sesión")
+
+        current_app.logger.exception(
+            "Error durante el inicio de sesión"
+        )
+
         return "Ocurrió un error al iniciar sesión.", 500
 
     finally:
+
         if cursor is not None:
             cursor.close()
+
         if conexion is not None and conexion.is_connected():
             conexion.close()
+
+
+# =====================================================
+# REGISTRO
+# =====================================================
+
 @auth.route("/registro", methods=["POST"])
 def registro():
+
     nombre = request.form.get("nombre", "").strip()
     correo = request.form.get("correo", "").strip()
     identificacion = request.form.get("identificacion", "").strip()
     password = request.form.get("password", "")
 
-    # Validar que todos los campos estén llenos
     if not nombre or not correo or not identificacion or not password:
         return "Todos los campos son obligatorios. <a href='/registro.html'>Volver</a>", 400
 
-    # Validar formato básico del correo
     if "@" not in correo or "." not in correo.split("@")[-1]:
         return "El correo electrónico no es válido. <a href='/registro.html'>Volver</a>", 400
 
-    # Encriptar la contraseña usando bcrypt
     password_segura = bcrypt.hashpw(
         password.encode("utf-8"),
         bcrypt.gensalt()
@@ -123,7 +150,6 @@ def registro():
         conexion = conectar_bd()
         cursor = conexion.cursor()
 
-        # Insertar el nuevo usuario
         cursor.execute(
             """
             INSERT INTO usuarios
@@ -148,14 +174,11 @@ def registro():
             <main class="mensaje-registro">
                 <div class="tarjeta-mensaje">
                     <div class="icono-exito">&#10003;</div>
-
                     <h2>¡Cuenta creada!</h2>
-
                     <p>
                         Tu cuenta de Transiweb se creó correctamente.
                         Ya puedes iniciar sesión.
                     </p>
-
                     <a href="/login.html" class="btn-primary">
                         Iniciar sesión
                     </a>
@@ -166,10 +189,10 @@ def registro():
         """
 
     except Exception as error:
+
         if conexion is not None:
             conexion.rollback()
 
-        # Error 1062: correo o identificación duplicados
         if getattr(error, "errno", None) == 1062:
             return """
             <div class="tarjeta-mensaje">
@@ -182,34 +205,38 @@ def registro():
             """, 409
 
         current_app.logger.exception("Error durante el registro")
+
         return "No se pudo registrar la cuenta. Verifica la tabla usuarios.", 500
 
     finally:
+
         if cursor is not None:
             cursor.close()
 
         if conexion is not None and conexion.is_connected():
             conexion.close()
-        
+
+
+# =====================================================
+# CERRAR SESIÓN
+# =====================================================
+
 @auth.route("/cerrar_sesion")
 def cerrar_sesion():
+
     session.clear()
+
     return redirect("/login.html")
 
 
-def _enviar_correo_recuperacion(destinatario, enlace):
+# =====================================================
+# ENVÍO DE CORREOS
+# =====================================================
+
+def _enviar_correo(destinatario, asunto, contenido):
 
     correo_emisor = os.environ.get("TRANSIWEB_EMAIL")
     clave_emisor = os.environ.get("TRANSIWEB_EMAIL_PASSWORD")
-
-    print("Correo emisor:", correo_emisor)
-    print("Contraseña cargada:", bool(clave_emisor))
-    print("Longitud contraseña:", len(clave_emisor or ""))
-
-    print("Correo configurado:", bool(correo_emisor))
-    print("¿Contraseña configurada?:", bool(clave_emisor))
-    print("Longitud contraseña:", len(clave_emisor) if clave_emisor else 0)
-    print("Correo emisor configurado:", repr(correo_emisor))
 
     if not correo_emisor or not clave_emisor:
         raise RuntimeError(
@@ -218,27 +245,11 @@ def _enviar_correo_recuperacion(destinatario, enlace):
 
     mensaje = EmailMessage()
 
-    mensaje["Subject"] = "Recuperación de contraseña - Transiweb"
+    mensaje["Subject"] = asunto
     mensaje["From"] = correo_emisor
     mensaje["To"] = destinatario
 
-    mensaje.set_content(
-        f"""
-Hola,
-
-Recibimos una solicitud para restablecer tu contraseña de Transiweb.
-
-Para crear una nueva contraseña, ingresa al siguiente enlace:
-
-{enlace}
-
-Este enlace expirará en 30 minutos.
-
-Si no solicitaste este cambio, puedes ignorar este correo.
-
-Equipo Transiweb
-"""
-    )
+    mensaje.set_content(contenido)
 
     contexto_ssl = ssl.create_default_context()
 
@@ -246,444 +257,930 @@ Equipo Transiweb
         "smtp.gmail.com",
         465,
         timeout=30,
-        context=contexto_ssl,
+        context=contexto_ssl
     ) as servidor:
 
-        servidor.login(
-            correo_emisor,
-            clave_emisor,
-        )
+        servidor.login(correo_emisor, clave_emisor)
         servidor.send_message(mensaje)
 
-    print("Correo de recuperación enviado correctamente.")
+
+def _enviar_codigo_recuperacion(destinatario, codigo):
+
+    contenido = f"""
+Hola,
+
+Recibimos una solicitud para recuperar tu contraseña de Transiweb.
+
+Tu código de verificación es:
+
+{codigo}
+
+Este código vence en 10 minutos y solo puede utilizarse una vez.
+
+Si no solicitaste este código, puedes ignorar este mensaje.
+
+Equipo Transiweb
+"""
+
+    _enviar_correo(
+        destinatario,
+        "Código de recuperación - Transiweb",
+        contenido
+    )
 
 
-@auth.route("/recuperar_password", methods=["GET", "POST"])
-def recuperar_password():
+def _enviar_confirmacion_password(destinatario):
 
-    if request.method == "GET":
-        return render_template_string("""
-        <!DOCTYPE html>
-        <html lang="es">
-        <head>
-            <meta charset="UTF-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>Recuperar contraseña | Transiweb</title>
+    contenido = """
+Hola,
 
-            <style>
-                * {
-                    box-sizing: border-box;
-                }
+Te confirmamos que la contraseña de tu cuenta de Transiweb
+se cambió correctamente.
 
-                body {
-                    margin: 0;
-                    min-height: 100vh;
-                    display: flex;
-                    justify-content: center;
-                    align-items: center;
-                    font-family: Arial, sans-serif;
-                    background: linear-gradient(135deg, #172554, #2563eb);
-                    padding: 20px;
-                }
+Si no realizaste este cambio, comunícate con el equipo de Transiweb.
 
-                .contenedor {
-                    width: 100%;
-                    max-width: 430px;
-                    background: white;
-                    padding: 40px 35px;
-                    border-radius: 18px;
-                    box-shadow: 0 15px 40px rgba(0,0,0,0.2);
-                    text-align: center;
-                }
+Equipo Transiweb
+"""
 
-                .logo {
-                    color: #2563eb;
-                    font-size: 28px;
-                    font-weight: bold;
-                    margin-bottom: 25px;
-                }
+    _enviar_correo(
+        destinatario,
+        "Contraseña actualizada - Transiweb",
+        contenido
+    )
 
-                .icono {
-                    width: 70px;
-                    height: 70px;
-                    margin: 0 auto 20px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    border-radius: 50%;
-                    background: #dbeafe;
-                    color: #2563eb;
-                    font-size: 32px;
-                }
 
-                h2 {
-                    color: #172554;
-                    margin-bottom: 12px;
-                    font-size: 25px;
-                }
+# =====================================================
+# LIMPIAR DATOS DE RECUPERACIÓN DE LA SESIÓN
+# =====================================================
 
-                .descripcion {
-                    color: #64748b;
-                    font-size: 14px;
-                    line-height: 1.6;
-                    margin-bottom: 25px;
-                }
+def _limpiar_sesion_recuperacion():
 
-                input {
-                    width: 100%;
-                    padding: 14px;
-                    border: 1px solid #cbd5e1;
-                    border-radius: 9px;
-                    font-size: 15px;
-                    margin-bottom: 18px;
-                    outline: none;
-                }
+    session.pop("recuperacion_usuario_id", None)
+    session.pop("recuperacion_correo", None)
+    session.pop("recuperacion_registro_id", None)
+    session.pop("recuperacion_verificada", None)
+    session.pop("recuperacion_intentos", None)
+    session.pop("recuperacion_reenvios", None)
 
-                input:focus {
-                    border-color: #2563eb;
-                    box-shadow: 0 0 0 3px #dbeafe;
-                }
 
-                button {
-                    width: 100%;
-                    padding: 14px;
-                    border: none;
-                    border-radius: 9px;
-                    background: #2563eb;
-                    color: white;
-                    font-size: 16px;
-                    font-weight: bold;
-                    cursor: pointer;
-                    transition: 0.3s;
-                }
+# =====================================================
+# GENERAR Y GUARDAR CÓDIGO
+# =====================================================
 
-                button:hover {
-                    background: #1d4ed8;
-                    transform: translateY(-2px);
-                }
+def _crear_codigo_recuperacion(usuario_id, correo):
 
-                .volver {
-                    display: inline-block;
-                    margin-top: 25px;
-                    color: #2563eb;
-                    text-decoration: none;
-                    font-size: 14px;
-                    font-weight: bold;
-                }
+    codigo = f"{secrets.randbelow(1000000):06d}"
 
-                .volver:hover {
-                    text-decoration: underline;
-                }
-            </style>
-        </head>
+    codigo_hash = hashlib.sha256(
+        codigo.encode("utf-8")
+    ).hexdigest()
 
-        <body>
-            <div class="contenedor">
+    referencia = uuid.uuid4().hex
 
-                <div class="logo">TRANSIWEB</div>
+    conexion = None
+    cursor = None
+    registro_id = None
+
+    try:
+        conexion = conectar_bd()
+        cursor = conexion.cursor()
+
+        cursor.execute(
+            """
+            UPDATE password_reset_tokens
+            SET used_at = NOW()
+            WHERE usuario_id = %s
+              AND used_at IS NULL
+            """,
+            (usuario_id,)
+        )
+
+        cursor.execute(
+            """
+            INSERT INTO password_reset_tokens
+            (
+                usuario_id,
+                token,
+                expiracion,
+                token_hash,
+                expires_at
+            )
+            VALUES (
+                %s,
+                %s,
+                DATE_ADD(NOW(), INTERVAL 10 MINUTE),
+                %s,
+                DATE_ADD(NOW(), INTERVAL 10 MINUTE)
+            )
+            """,
+            (
+                usuario_id,
+                referencia,
+                codigo_hash
+            )
+        )
+
+        registro_id = cursor.lastrowid
+
+        conexion.commit()
+
+    except Exception:
+
+        if conexion is not None:
+            conexion.rollback()
+
+        current_app.logger.exception(
+            "Error al guardar el código de recuperación"
+        )
+
+        raise
+
+    finally:
+
+        if cursor is not None:
+            cursor.close()
+
+        if conexion is not None and conexion.is_connected():
+            conexion.close()
+
+    try:
+
+        _enviar_codigo_recuperacion(correo, codigo)
+
+    except Exception:
+
+        current_app.logger.exception(
+            "No se pudo enviar el código de recuperación"
+        )
+
+        conexion = None
+        cursor = None
+
+        try:
+            conexion = conectar_bd()
+            cursor = conexion.cursor()
+
+            cursor.execute(
+                """
+                UPDATE password_reset_tokens
+                SET used_at = NOW()
+                WHERE id = %s
+                """,
+                (registro_id,)
+            )
+
+            conexion.commit()
+
+        except Exception:
+
+            if conexion is not None:
+                conexion.rollback()
+
+            current_app.logger.exception(
+                "No se pudo invalidar el código"
+            )
+
+        finally:
+
+            if cursor is not None:
+                cursor.close()
+
+            if conexion is not None and conexion.is_connected():
+                conexion.close()
+
+        raise
+
+    return registro_id
+
+
+# =====================================================
+# PÁGINA DE RECUPERACIÓN
+# =====================================================
+
+def _pagina_recuperacion(etapa, mensaje="", correo=""):
+
+    return render_template_string("""
+    <!DOCTYPE html>
+    <html lang="es">
+
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+        <title>Recuperar contraseña | Transiweb</title>
+
+        <style>
+
+            * {
+                box-sizing: border-box;
+            }
+
+            body {
+                margin: 0;
+                min-height: 100vh;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 20px;
+                font-family: Arial, sans-serif;
+                background: linear-gradient(135deg, #16223F, #227F87);
+            }
+
+            .contenedor {
+                width: 100%;
+                max-width: 440px;
+                padding: 40px 35px;
+                background: white;
+                border-radius: 18px;
+                box-shadow: 0 15px 40px rgba(0,0,0,0.2);
+                text-align: center;
+            }
+
+            .logo {
+                color: #227F87;
+                font-size: 28px;
+                font-weight: bold;
+                margin-bottom: 25px;
+            }
+
+            .icono {
+                width: 70px;
+                height: 70px;
+                margin: 0 auto 20px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                border-radius: 50%;
+                background: #e0f2f1;
+                color: #227F87;
+                font-size: 32px;
+            }
+
+            h2 {
+                color: #16223F;
+                margin-bottom: 12px;
+            }
+
+            .descripcion {
+                color: #64748b;
+                font-size: 14px;
+                line-height: 1.6;
+                margin-bottom: 25px;
+            }
+
+            input {
+                width: 100%;
+                padding: 14px;
+                margin-bottom: 16px;
+                border: 1px solid #cbd5e1;
+                border-radius: 9px;
+                font-size: 15px;
+                outline: none;
+            }
+
+            input:focus {
+                border-color: #227F87;
+                box-shadow: 0 0 0 3px rgba(34,127,135,0.15);
+            }
+
+            button {
+                width: 100%;
+                padding: 14px;
+                border: none;
+                border-radius: 9px;
+                background: #227F87;
+                color: white;
+                font-size: 16px;
+                font-weight: bold;
+                cursor: pointer;
+                transition: 0.3s;
+            }
+
+            button:hover {
+                background: #1b686f;
+            }
+
+            .mensaje {
+                padding: 12px;
+                margin-bottom: 18px;
+                border-radius: 8px;
+                background: #f1f5f9;
+                color: #334155;
+                font-size: 14px;
+                line-height: 1.5;
+            }
+
+            .volver {
+                display: inline-block;
+                margin-top: 24px;
+                color: #227F87;
+                text-decoration: none;
+                font-size: 14px;
+                font-weight: bold;
+            }
+
+            .volver:hover {
+                text-decoration: underline;
+            }
+
+            .secundario {
+                margin-top: 15px;
+                background: transparent;
+                color: #227F87;
+                border: 1px solid #227F87;
+            }
+
+            .secundario:hover {
+                background: #e0f2f1;
+                color: #16223F;
+            }
+
+        </style>
+    </head>
+
+    <body>
+
+        <div class="contenedor">
+
+            <div class="logo">TRANSIWEB</div>
+
+            {% if etapa == "exito" %}
+
+                <div class="icono">✓</div>
+
+                <h2>¡Contraseña actualizada!</h2>
+
+                <p class="descripcion">
+                    Tu contraseña se cambió correctamente.
+                    Ya puedes ingresar a tu cuenta con tu nueva contraseña.
+                </p>
+
+                {% if mensaje %}
+                    <div class="mensaje">{{ mensaje }}</div>
+                {% endif %}
+
+                <a href="/login.html" class="volver">
+                    Ir al inicio de sesión
+                </a>
+
+            {% elif etapa == "codigo" %}
+
+                <div class="icono">✉</div>
+
+                <h2>Verificar correo</h2>
+
+                <p class="descripcion">
+                    Si el correo pertenece a una cuenta registrada,
+                    recibirás un código de verificación.
+                    Ingrésalo para continuar.
+                </p>
+
+                {% if mensaje %}
+                    <div class="mensaje">{{ mensaje }}</div>
+                {% endif %}
+
+                <form method="POST">
+
+                    <input type="hidden" name="accion" value="verificar_codigo">
+
+                    <input
+                        type="text"
+                        name="codigo"
+                        placeholder="Código de 6 dígitos"
+                        inputmode="numeric"
+                        pattern="[0-9]{6}"
+                        maxlength="6"
+                        required
+                    >
+
+                    <button type="submit">
+                        Verificar código
+                    </button>
+
+                </form>
+
+                <form method="POST">
+
+                    <input type="hidden" name="accion" value="reenviar_codigo">
+
+                    <button type="submit" class="secundario">
+                        Enviar otro código
+                    </button>
+
+                </form>
+
+            {% elif etapa == "password" %}
+
+                <div class="icono">🔒</div>
+
+                <h2>Nueva contraseña</h2>
+
+                <p class="descripcion">
+                    Verificación correcta. Ahora puedes crear
+                    una nueva contraseña para tu cuenta.
+                </p>
+
+                {% if mensaje %}
+                    <div class="mensaje">{{ mensaje }}</div>
+                {% endif %}
+
+                <form method="POST">
+
+                    <input type="hidden" name="accion" value="cambiar_password">
+
+                    <input
+                        type="password"
+                        name="password"
+                        placeholder="Nueva contraseña"
+                        minlength="8"
+                        required
+                    >
+
+                    <input
+                        type="password"
+                        name="confirmar_password"
+                        placeholder="Confirmar nueva contraseña"
+                        minlength="8"
+                        required
+                    >
+
+                    <button type="submit">
+                        Cambiar contraseña
+                    </button>
+
+                </form>
+
+            {% else %}
 
                 <div class="icono">✉</div>
 
                 <h2>¿Olvidaste tu contraseña?</h2>
 
                 <p class="descripcion">
-                    No te preocupes. Ingresa el correo electrónico
-                    asociado a tu cuenta y te enviaremos un enlace
-                    para restablecer tu contraseña.
+                    Ingresa el correo electrónico asociado a tu cuenta.
+                    Te enviaremos un código para verificar tu identidad.
                 </p>
 
+                {% if mensaje %}
+                    <div class="mensaje">{{ mensaje }}</div>
+                {% endif %}
+
                 <form method="POST">
+
+                    <input type="hidden" name="accion" value="solicitar_codigo">
+
                     <input
                         type="email"
                         name="correo"
                         placeholder="Ingresa tu correo electrónico"
+                        value="{{ correo }}"
                         required
                     >
 
                     <button type="submit">
-                        Enviar enlace de recuperación
+                        Enviar código de verificación
                     </button>
+
                 </form>
 
+            {% endif %}
+
+            {% if etapa != "exito" %}
+
                 <a href="/login.html" class="volver">
-                    ← Volver al inicio de sesión
+                    Volver al inicio de sesión
                 </a>
 
-            </div>
-        </body>
-        </html>
-        """)
+            {% endif %}
 
-    correo = request.form.get("correo", "").strip().lower()
-
-    if not correo:
-        return "Debes ingresar tu correo electrónico.", 400
-
-    conexion = None
-    cursor = None
-    usuario = None
-    token = None
-
-    try:
-        conexion = conectar_bd()
-        cursor = conexion.cursor(dictionary=True)
-
-        cursor.execute(
-            "SELECT id, correo FROM usuarios WHERE correo = %s LIMIT 1",
-            (correo,)
-        )
-
-        usuario = cursor.fetchone()
-
-        if usuario:
-            token = secrets.token_urlsafe(32)
-
-            token_hash = hashlib.sha256(
-                token.encode("utf-8")
-            ).hexdigest()
-
-            cursor.execute(
-                """
-                UPDATE password_reset_tokens
-                SET used_at = NOW()
-                WHERE usuario_id = %s AND used_at IS NULL
-                """,
-                (usuario["id"],)
-            )
-
-            cursor.execute(
-                """
-                INSERT INTO password_reset_tokens
-                (usuario_id, token_hash, expires_at)
-                VALUES (%s, %s, DATE_ADD(NOW(), INTERVAL 30 MINUTE))
-                """,
-                (usuario["id"], token_hash)
-            )
-
-            conexion.commit()
-
-    except Exception:
-        if conexion is not None:
-            conexion.rollback()
-
-        current_app.logger.exception(
-            "Error al crear solicitud de recuperación"
-        )
-
-        return "No se pudo procesar la solicitud. Inténtalo más tarde.", 500
-
-    finally:
-        if cursor is not None:
-            cursor.close()
-
-        if conexion is not None and conexion.is_connected():
-            conexion.close()
-
-    if usuario and token:
-
-        base_url = os.getenv("TRANSIWEB_BASE_URL")
-            
-        if not base_url:
-            base_url = "http://192.168.17.89:5000"
-
-        enlace = (
-            base_url.rstrip("/")
-            + "/restablecer_password?token="
-            + token
-        )
-
-        try:
-            _enviar_correo_recuperacion(correo, enlace)
-
-        except Exception:
-            current_app.logger.exception(
-                "No se pudo enviar el correo de recuperación"
-            )
-
-            conexion = None
-            cursor = None
-
-            try:
-                conexion = conectar_bd()
-                cursor = conexion.cursor()
-
-                cursor.execute(
-                    """
-                    UPDATE password_reset_tokens
-                    SET used_at = NOW()
-                    WHERE usuario_id = %s AND token_hash = %s
-                    """,
-                    (
-                        usuario["id"],
-                        hashlib.sha256(token.encode("utf-8")).hexdigest()
-                    )
-                )
-
-                conexion.commit()
-
-            except Exception:
-                if conexion is not None:
-                    conexion.rollback()
-
-                current_app.logger.exception(
-                    "No se pudo invalidar el token"
-                )
-
-            finally:
-                if cursor is not None:
-                    cursor.close()
-
-                if conexion is not None and conexion.is_connected():
-                    conexion.close()
-
-            return "No se pudo enviar el correo. Revisa la configuración de Gmail.", 500
-
-    return """
-        <div style="
-            font-family: Arial;
-            text-align: center;
-            margin: 100px auto;
-            max-width: 450px;
-        ">
-            <h2 style="color: #172554;">
-                Solicitud procesada
-            </h2>
-
-            <p style="color: #64748b;">
-                Si el correo pertenece a una cuenta registrada,
-                recibirás instrucciones para recuperar tu contraseña.
-            </p>
-
-            <a href="/login.html" style="
-                color: #2563eb;
-                text-decoration: none;
-                font-weight: bold;
-            ">
-                Volver al inicio de sesión
-            </a>
         </div>
-    """
+
+    </body>
+    </html>
+    """, etapa=etapa, mensaje=mensaje, correo=correo)
 
 
+# =====================================================
+# RECUPERAR CONTRASEÑA
+# =====================================================
 
-@auth.route("/restablecer_password", methods=["GET", "POST"])
-def restablecer_password():
+@auth.route("/recuperar_password", methods=["GET", "POST"])
+def recuperar_password():
 
     if request.method == "GET":
-        token = request.args.get("token", "").strip()
 
-        if not token:
-            return "El enlace no es válido.", 400
+        _limpiar_sesion_recuperacion()
 
-        return render_template_string("""
-        <!DOCTYPE html>
-        <html lang="es">
-        <head>
-            <meta charset="UTF-8">
-            <title>Nueva contraseña - Transiweb</title>
-        </head>
-        <body>
-            <h2>Crear nueva contraseña</h2>
+        return _pagina_recuperacion("correo")
 
-            <form method="POST">
-                <input type="hidden" name="token" value="{{ token }}">
+    accion = request.form.get("accion", "").strip()
 
-                <label>Nueva contraseña</label>
-                <input type="password" name="password"
-                       minlength="8" required>
+    # -----------------------------------------
+    # SOLICITAR CÓDIGO
+    # -----------------------------------------
 
-                <label>Confirmar contraseña</label>
-                <input type="password" name="confirmar_password"
-                       minlength="8" required>
+    if accion == "solicitar_codigo":
 
-                <button type="submit">Cambiar contraseña</button>
-            </form>
-        </body>
-        </html>
-        """, token=token)
+        correo = request.form.get("correo", "").strip().lower()
 
-    token = request.form.get("token", "").strip()
-    password = request.form.get("password", "")
-    confirmar = request.form.get("confirmar_password", "")
+        if not correo:
 
-    if not token:
-        return "El enlace no es válido.", 400
+            return _pagina_recuperacion(
+                "correo",
+                "Debes ingresar tu correo electrónico."
+            ), 400
 
-    if len(password) < 8:
-        return "La contraseña debe tener al menos 8 caracteres.", 400
+        conexion = None
+        cursor = None
 
-    if password != confirmar:
-        return "Las contraseñas no coinciden.", 400
+        try:
+            conexion = conectar_bd()
+            cursor = conexion.cursor(dictionary=True)
 
-    token_hash = hashlib.sha256(
-        token.encode("utf-8")
-    ).hexdigest()
+            cursor.execute(
+                """
+                SELECT id, correo
+                FROM usuarios
+                WHERE correo = %s
+                LIMIT 1
+                """,
+                (correo,)
+            )
 
-    conexion = None
-    cursor = None
+            usuario = cursor.fetchone()
 
-    try:
-        conexion = conectar_bd()
-        cursor = conexion.cursor(dictionary=True)
+        except Exception:
 
-        cursor.execute(
-            """
-            SELECT id, usuario_id
-            FROM password_reset_tokens
-            WHERE token_hash = %s
-              AND used_at IS NULL
-              AND expires_at > NOW()
-            LIMIT 1
-            FOR UPDATE
-            """,
-            (token_hash,)
+            current_app.logger.exception(
+                "Error al buscar el usuario"
+            )
+
+            return _pagina_recuperacion(
+                "correo",
+                "No se pudo procesar la solicitud. Inténtalo más tarde."
+            ), 500
+
+        finally:
+
+            if cursor is not None:
+                cursor.close()
+
+            if conexion is not None and conexion.is_connected():
+                conexion.close()
+
+        if not usuario:
+
+            return _pagina_recuperacion(
+                "correo",
+                "Si el correo pertenece a una cuenta registrada, "
+                "recibirás un código de verificación."
+            )
+
+        try:
+
+            registro_id = _crear_codigo_recuperacion(
+                usuario["id"],
+                usuario["correo"]
+            )
+
+        except Exception:
+
+            return _pagina_recuperacion(
+                "correo",
+                "No se pudo enviar el correo. Revisa la configuración de Gmail."
+            ), 500
+
+        _limpiar_sesion_recuperacion()
+
+        session["recuperacion_usuario_id"] = usuario["id"]
+        session["recuperacion_correo"] = usuario["correo"]
+        session["recuperacion_registro_id"] = registro_id
+        session["recuperacion_verificada"] = False
+        session["recuperacion_intentos"] = 0
+        session["recuperacion_reenvios"] = 0
+
+        return _pagina_recuperacion(
+            "codigo",
+            "Si el correo pertenece a una cuenta registrada, "
+            "recibirás un código de verificación."
         )
 
-        registro = cursor.fetchone()
+    # -----------------------------------------
+    # REENVIAR CÓDIGO
+    # -----------------------------------------
+
+    if accion == "reenviar_codigo":
+
+        usuario_id = session.get("recuperacion_usuario_id")
+        correo = session.get("recuperacion_correo")
+
+        if not usuario_id or not correo:
+
+            _limpiar_sesion_recuperacion()
+
+            return _pagina_recuperacion(
+                "correo",
+                "La solicitud venció. Ingresa nuevamente tu correo."
+            )
+
+        reenvios = session.get("recuperacion_reenvios", 0)
+
+        if reenvios >= 3:
+
+            _limpiar_sesion_recuperacion()
+
+            return _pagina_recuperacion(
+                "correo",
+                "Alcanzaste el límite de reenvíos. "
+                "Inicia nuevamente el proceso."
+            )
+
+        try:
+
+            registro_id = _crear_codigo_recuperacion(
+                usuario_id,
+                correo
+            )
+
+        except Exception:
+
+            current_app.logger.exception(
+                "Error al reenviar el código"
+            )
+
+            return _pagina_recuperacion(
+                "codigo",
+                "No se pudo enviar otro código. Inténtalo más tarde."
+            ), 500
+
+        session["recuperacion_registro_id"] = registro_id
+        session["recuperacion_intentos"] = 0
+        session["recuperacion_verificada"] = False
+        session["recuperacion_reenvios"] = reenvios + 1
+
+        return _pagina_recuperacion(
+            "codigo",
+            "Se envió un nuevo código a tu correo electrónico."
+        )
+
+    # -----------------------------------------
+    # VERIFICAR CÓDIGO
+    # -----------------------------------------
+
+    if accion == "verificar_codigo":
+
+        usuario_id = session.get("recuperacion_usuario_id")
+        registro_id = session.get("recuperacion_registro_id")
+
+        if not usuario_id or not registro_id:
+
+            _limpiar_sesion_recuperacion()
+
+            return _pagina_recuperacion(
+                "correo",
+                "La solicitud venció. Ingresa nuevamente tu correo."
+            )
+
+        codigo = request.form.get("codigo", "").strip()
+
+        if not codigo.isdigit() or len(codigo) != 6:
+
+            return _pagina_recuperacion(
+                "codigo",
+                "Debes ingresar un código válido de 6 dígitos."
+            ), 400
+
+        intentos = session.get("recuperacion_intentos", 0)
+
+        if intentos >= 5:
+
+            _limpiar_sesion_recuperacion()
+
+            return _pagina_recuperacion(
+                "correo",
+                "Se alcanzó el límite de intentos. Solicita un código nuevo."
+            )
+
+        codigo_hash = hashlib.sha256(
+            codigo.encode("utf-8")
+        ).hexdigest()
+
+        conexion = None
+        cursor = None
+
+        try:
+            conexion = conectar_bd()
+            cursor = conexion.cursor(dictionary=True)
+
+            cursor.execute(
+                """
+                SELECT id
+                FROM password_reset_tokens
+                WHERE id = %s
+                  AND usuario_id = %s
+                  AND token_hash = %s
+                  AND used_at IS NULL
+                  AND expiracion > NOW()
+                  AND expires_at > NOW()
+                LIMIT 1
+                """,
+                (
+                    registro_id,
+                    usuario_id,
+                    codigo_hash
+                )
+            )
+
+            registro = cursor.fetchone()
+
+        except Exception:
+
+            current_app.logger.exception(
+                "Error al verificar el código"
+            )
+
+            return _pagina_recuperacion(
+                "codigo",
+                "No se pudo verificar el código. Inténtalo nuevamente."
+            ), 500
+
+        finally:
+
+            if cursor is not None:
+                cursor.close()
+
+            if conexion is not None and conexion.is_connected():
+                conexion.close()
 
         if not registro:
-            conexion.rollback()
-            return "El enlace venció o ya fue utilizado. Solicita uno nuevo.", 400
+
+            session["recuperacion_intentos"] = intentos + 1
+
+            return _pagina_recuperacion(
+                "codigo",
+                "El código es incorrecto o ha vencido. "
+                "Verifica e inténtalo nuevamente."
+            ), 400
+
+        session["recuperacion_verificada"] = True
+
+        return _pagina_recuperacion("password")
+
+    # -----------------------------------------
+    # CAMBIAR CONTRASEÑA
+    # -----------------------------------------
+
+    if accion == "cambiar_password":
+
+        usuario_id = session.get("recuperacion_usuario_id")
+        registro_id = session.get("recuperacion_registro_id")
+        correo = session.get("recuperacion_correo")
+
+        if (
+            not usuario_id
+            or not registro_id
+            or not correo
+            or not session.get("recuperacion_verificada")
+        ):
+
+            _limpiar_sesion_recuperacion()
+
+            return _pagina_recuperacion(
+                "correo",
+                "Debes verificar tu correo antes de cambiar la contraseña."
+            ), 403
+
+        password = request.form.get("password", "")
+        confirmar = request.form.get("confirmar_password", "")
+
+        if len(password) < 8:
+
+            return _pagina_recuperacion(
+                "password",
+                "La contraseña debe tener al menos 8 caracteres."
+            ), 400
+
+        if password != confirmar:
+
+            return _pagina_recuperacion(
+                "password",
+                "Las contraseñas no coinciden."
+            ), 400
 
         password_segura = bcrypt.hashpw(
             password.encode("utf-8"),
             bcrypt.gensalt()
         ).decode("utf-8")
 
-        cursor.execute(
-            "UPDATE usuarios SET password = %s WHERE id = %s",
-            (password_segura, registro["usuario_id"])
+        conexion = None
+        cursor = None
+
+        try:
+            conexion = conectar_bd()
+            cursor = conexion.cursor(dictionary=True)
+
+            conexion.start_transaction()
+
+            cursor.execute(
+                """
+                SELECT id
+                FROM password_reset_tokens
+                WHERE id = %s
+                  AND usuario_id = %s
+                  AND used_at IS NULL
+                  AND expiracion > NOW()
+                  AND expires_at > NOW()
+                LIMIT 1
+                FOR UPDATE
+                """,
+                (registro_id, usuario_id)
+            )
+
+            registro = cursor.fetchone()
+
+            if not registro:
+
+                conexion.rollback()
+
+                _limpiar_sesion_recuperacion()
+
+                return _pagina_recuperacion(
+                    "correo",
+                    "El código venció o ya fue utilizado. "
+                    "Solicita uno nuevo."
+                ), 400
+
+            cursor.execute(
+                """
+                UPDATE usuarios
+                SET password = %s
+                WHERE id = %s
+                """,
+                (password_segura, usuario_id)
+            )
+
+            cursor.execute(
+                """
+                UPDATE password_reset_tokens
+                SET used_at = NOW()
+                WHERE usuario_id = %s
+                  AND used_at IS NULL
+                """,
+                (usuario_id,)
+            )
+
+            conexion.commit()
+
+        except Exception:
+
+            if conexion is not None:
+                conexion.rollback()
+
+            current_app.logger.exception(
+                "Error al cambiar la contraseña"
+            )
+
+            return _pagina_recuperacion(
+                "password",
+                "No se pudo cambiar la contraseña. Inténtalo nuevamente."
+            ), 500
+
+        finally:
+
+            if cursor is not None:
+                cursor.close()
+
+            if conexion is not None and conexion.is_connected():
+                conexion.close()
+
+        _limpiar_sesion_recuperacion()
+
+        try:
+
+            _enviar_confirmacion_password(correo)
+
+            mensaje = (
+                "También enviamos una notificación "
+                "a tu correo electrónico."
+            )
+
+        except Exception:
+
+            current_app.logger.exception(
+                "No se pudo enviar la confirmación por correo"
+            )
+
+            mensaje = (
+                "Tu contraseña cambió correctamente, "
+                "pero no pudimos enviar el correo de confirmación."
+            )
+
+        return _pagina_recuperacion(
+            "exito",
+            mensaje
         )
 
-        cursor.execute(
-            """
-            UPDATE password_reset_tokens
-            SET used_at = NOW()
-            WHERE usuario_id = %s AND used_at IS NULL
-            """,
-            (registro["usuario_id"],)
-        )
-
-        conexion.commit()
-
-        return """
-            <h2>¡Contraseña actualizada!</h2>
-            <p>Ya puedes iniciar sesión con tu nueva contraseña.</p>
-            <a href="/login.html">Iniciar sesión</a>
-        """
-
-    except Exception:
-        if conexion is not None:
-            conexion.rollback()
-
-        current_app.logger.exception(
-            "Error al restablecer la contraseña"
-        )
-        return "No se pudo cambiar la contraseña. Inténtalo nuevamente.", 500
-
-    finally:
-        if cursor is not None:
-            cursor.close()
-
-        if conexion is not None and conexion.is_connected():
-            conexion.close()
+    return _pagina_recuperacion(
+        "correo",
+        "La solicitud no es válida."
+    ), 400
