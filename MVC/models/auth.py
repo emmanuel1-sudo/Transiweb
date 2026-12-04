@@ -229,11 +229,208 @@ def cerrar_sesion():
     return redirect("/login.html")
 
 
+
 # =====================================================
-# ENVÍO DE CORREOS
+# ENVÍO DE CORREOS - DISEÑO PROFESIONAL TRANSIWEB
 # =====================================================
 
-def _enviar_correo(destinatario, asunto, contenido):
+from html import escape
+
+
+def _plantilla_correo(titulo, descripcion, codigo=None, aviso=None):
+
+    codigo_html = ""
+
+    if codigo:
+        codigo_html = f"""
+        <div style="
+            margin: 28px 0;
+            padding: 22px;
+            background-color: #F2F4F7;
+            border: 1px solid #dce3e9;
+            border-radius: 12px;
+            text-align: center;
+        ">
+            <p style="
+                margin: 0 0 12px;
+                color: #64748b;
+                font-size: 13px;
+                font-weight: bold;
+                letter-spacing: 1px;
+            ">
+                TU CÓDIGO DE VERIFICACIÓN
+            </p>
+
+            <div style="
+                color: #227F87;
+                font-size: 36px;
+                font-weight: bold;
+                letter-spacing: 9px;
+            ">
+                {escape(str(codigo))}
+            </div>
+        </div>
+        """
+
+    aviso_html = ""
+
+    if aviso:
+        aviso_html = f"""
+        <div style="
+            margin-top: 20px;
+            padding: 14px;
+            background-color: #fff8e8;
+            border-left: 4px solid #FFB627;
+            border-radius: 6px;
+            color: #66501b;
+            font-size: 13px;
+            line-height: 1.6;
+        ">
+            {escape(aviso)}
+        </div>
+        """
+
+    return f"""
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>{escape(titulo)} | Transiweb</title>
+    </head>
+
+    <body style="
+        margin: 0;
+        padding: 30px 12px;
+        background-color: #F2F4F7;
+        font-family: Arial, Helvetica, sans-serif;
+    ">
+
+        <div style="
+            max-width: 560px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+        ">
+
+            <!-- ENCABEZADO -->
+
+            <div style="
+                padding: 27px 20px;
+                background-color: #227F87;
+                text-align: center;
+                border-bottom: 5px solid #FFB627;
+            ">
+                <div style="
+                    color: #ffffff;
+                    font-size: 27px;
+                    font-weight: bold;
+                    letter-spacing: 2px;
+                ">
+                    TRANSIWEB
+                </div>
+
+                <p style="
+                    margin: 8px 0 0;
+                    color: #cbd5e1;
+                    font-size: 12px;
+                    letter-spacing: 1px;
+                ">
+                    TU RUTA, EN TIEMPO REAL
+                </p>
+            </div>
+
+            <!-- CONTENIDO -->
+
+            <div style="padding: 35px 30px;">
+
+                <div style="
+                    width: 54px;
+                    height: 5px;
+                    background-color: #16223F;
+                    border-radius: 5px;
+                    margin-bottom: 20px;
+                "></div>
+
+                <h1 style="
+                    margin: 0 0 17px;
+                    color: #16223F;
+                    font-size: 23px;
+                ">
+                    {escape(titulo)}
+                </h1>
+
+                <p style="
+                    margin: 0;
+                    color: #475569;
+                    font-size: 15px;
+                    line-height: 1.8;
+                ">
+                    {escape(descripcion)}
+                </p>
+
+                {codigo_html}
+
+                {aviso_html}
+
+                <p style="
+                    margin: 28px 0 0;
+                    color: #475569;
+                    font-size: 14px;
+                    line-height: 1.7;
+                ">
+                    Gracias por utilizar los servicios de
+                    <strong style="color: #227F87;">Transiweb</strong>.
+                </p>
+
+            </div>
+
+            <!-- PIE DE PÁGINA -->
+
+            <div style="
+                padding: 20px;
+                background-color: #F2F4F7;
+                text-align: center;
+                border-top: 1px solid #e2e8f0;
+            ">
+                <p style="
+                    margin: 0 0 7px;
+                    color: #16223F;
+                    font-size: 13px;
+                    font-weight: bold;
+                ">
+                    TRANSIWEB
+                </p>
+
+                <p style="
+                    margin: 0;
+                    color: #64748b;
+                    font-size: 11px;
+                    line-height: 1.6;
+                ">
+                    Mensaje automático del sistema.<br>
+                    Por favor, no respondas a este correo.
+                </p>
+
+                <p style="
+                    margin: 12px 0 0;
+                    color: #94a3b8;
+                    font-size: 10px;
+                ">
+                    © Transiweb - Todos los derechos reservados.
+                </p>
+            </div>
+
+        </div>
+
+    </body>
+    </html>
+    """
+
+
+def _enviar_correo(destinatario, asunto, contenido, contenido_html=None):
 
     correo_emisor = os.environ.get("TRANSIWEB_EMAIL")
     clave_emisor = os.environ.get("TRANSIWEB_EMAIL_PASSWORD")
@@ -249,7 +446,15 @@ def _enviar_correo(destinatario, asunto, contenido):
     mensaje["From"] = correo_emisor
     mensaje["To"] = destinatario
 
+    # Versión de texto para clientes que no muestran HTML.
     mensaje.set_content(contenido)
+
+    # Versión visual profesional.
+    if contenido_html:
+        mensaje.add_alternative(
+            contenido_html,
+            subtype="html"
+        )
 
     contexto_ssl = ssl.create_default_context()
 
@@ -264,6 +469,10 @@ def _enviar_correo(destinatario, asunto, contenido):
         servidor.send_message(mensaje)
 
 
+# =====================================================
+# CORREO CON CÓDIGO DE RECUPERACIÓN
+# =====================================================
+
 def _enviar_codigo_recuperacion(destinatario, codigo):
 
     contenido = f"""
@@ -271,9 +480,7 @@ Hola,
 
 Recibimos una solicitud para recuperar tu contraseña de Transiweb.
 
-Tu código de verificación es:
-
-{codigo}
+Tu código de verificación es: {codigo}
 
 Este código vence en 10 minutos y solo puede utilizarse una vez.
 
@@ -282,12 +489,32 @@ Si no solicitaste este código, puedes ignorar este mensaje.
 Equipo Transiweb
 """
 
+    contenido_html = _plantilla_correo(
+        titulo="Recuperación de contraseña",
+        descripcion=(
+            "Recibimos una solicitud para recuperar tu contraseña. "
+            "Utiliza el siguiente código para verificar tu identidad "
+            "y continuar con el proceso."
+        ),
+        codigo=codigo,
+        aviso=(
+            "Este código vence en 10 minutos y solo puede utilizarse "
+            "una vez. Si no solicitaste esta recuperación, ignora "
+            "este mensaje."
+        )
+    )
+
     _enviar_correo(
         destinatario,
         "Código de recuperación - Transiweb",
-        contenido
+        contenido,
+        contenido_html
     )
 
+
+# =====================================================
+# CORREO DE CONFIRMACIÓN DE CONTRASEÑA
+# =====================================================
 
 def _enviar_confirmacion_password(destinatario):
 
@@ -302,11 +529,26 @@ Si no realizaste este cambio, comunícate con el equipo de Transiweb.
 Equipo Transiweb
 """
 
+    contenido_html = _plantilla_correo(
+        titulo="¡Contraseña actualizada!",
+        descripcion=(
+            "Te confirmamos que la contraseña de tu cuenta de "
+            "Transiweb se cambió correctamente. Ya puedes iniciar "
+            "sesión utilizando tu nueva contraseña."
+        ),
+        aviso=(
+            "Si no realizaste este cambio, comunícate con el equipo "
+            "de Transiweb para revisar la seguridad de tu cuenta."
+        )
+    )
+
     _enviar_correo(
         destinatario,
         "Contraseña actualizada - Transiweb",
-        contenido
+        contenido,
+        contenido_html
     )
+
 
 
 # =====================================================
