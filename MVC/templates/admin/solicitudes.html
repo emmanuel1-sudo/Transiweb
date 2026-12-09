@@ -1,8 +1,10 @@
 
+<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Administrar solicitudes - Transiweb</title>
 
     <style>
@@ -14,38 +16,52 @@
             margin: 0;
             padding: 25px;
             font-family: Arial, sans-serif;
-            background: #f2f5f8;
-            color: #333;
+            background: #F2F4F7;
+            color: #333333;
         }
 
+        /* CONTENEDOR PRINCIPAL */
         .contenedor {
             max-width: 1200px;
             margin: auto;
-            background: white;
+            background: #ffffff;
             padding: 25px;
             border-radius: 10px;
             box-shadow: 0 3px 12px rgba(0, 0, 0, 0.08);
         }
 
+        /* TÍTULO */
         h1 {
-            color: #1769aa;
+            color: #16223F;
             margin-top: 0;
+            font-size: 28px;
         }
 
+        p {
+            color: #555555;
+            line-height: 1.5;
+        }
+
+        /* VOLVER */
         .volver {
             display: inline-block;
             margin-bottom: 20px;
-            color: #1769aa;
+            color: #227F87;
             text-decoration: none;
             font-weight: bold;
+            transition: color 0.2s;
         }
 
         .volver:hover {
+            color: #16223F;
             text-decoration: underline;
         }
 
+        /* TABLA */
         .tabla-contenedor {
+            width: 100%;
             overflow-x: auto;
+            border-radius: 7px;
         }
 
         table {
@@ -54,69 +70,137 @@
             min-width: 1100px;
         }
 
-        th, td {
-            padding: 12px;
-            border-bottom: 1px solid #ddd;
+        th,
+        td {
+            padding: 13px 12px;
+            border-bottom: 1px solid #e5e7eb;
             text-align: left;
             vertical-align: middle;
         }
 
         th {
-            background: #1769aa;
-            color: white;
+            background: #16223F;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        td {
+            font-size: 13px;
         }
 
         tr:hover {
-            background: #f7faff;
+            background: #f5f9fa;
         }
 
+        /* SELECTOR DE ESTADO */
         select {
-            padding: 8px;
-            border: 1px solid #ccc;
-            border-radius: 5px;
-            background: white;
+            min-width: 135px;
+            padding: 9px 12px;
+
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+
+            background: #ffffff;
+            color: #333333;
+
+            font-size: 13px;
+            cursor: pointer;
+            outline: none;
+
+            transition: border-color 0.2s, box-shadow 0.2s;
         }
 
+        select:focus {
+            border-color: #227F87;
+            box-shadow: 0 0 0 3px rgba(34, 127, 135, 0.12);
+        }
+
+        /* FORMULARIO DE ACTUALIZACIÓN */
+        td form {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        td form select,
+        td form button {
+            width: 145px;
+            min-width: 145px;
+            height: 38px;
+        }
+
+        td form button {
+            margin: 0;
+        }
+
+        /* BOTÓN GUARDAR */
         button {
-            padding: 8px 13px;
+            padding: 9px 15px;
+
             border: none;
-            border-radius: 5px;
-            background: #1769aa;
-            color: white;
+            border-radius: 6px;
+
+            background: #16223F;
+            color: #ffffff;
+
+            font-size: 13px;
+            font-weight: 600;
+
             cursor: pointer;
+
+            transition: background 0.2s, transform 0.2s;
         }
 
         button:hover {
-            background: #10558c;
+            background: #227F87;
+            transform: translateY(-1px);
         }
 
+        /* BOTÓN VER PDF */
         .ver-documento {
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+
             margin: 3px 0;
-            padding: 7px 10px;
+            padding: 9px 13px;
+
             background: #227F87;
-            color: white;
+            color: #ffffff;
+
             text-decoration: none;
-            border-radius: 5px;
+            border-radius: 6px;
+
             font-size: 13px;
+            font-weight: 600;
+
+            transition: background 0.2s, transform 0.2s;
         }
 
         .ver-documento:hover {
             background: #176B3A;
+            transform: translateY(-1px);
         }
 
+        /* NOMBRE DEL DOCUMENTO */
         .nombre-documento {
             display: inline-block;
             margin-bottom: 5px;
-            color: #555;
+            color: #555555;
             font-size: 12px;
             overflow-wrap: anywhere;
         }
 
+        /* MENSAJES DEL SISTEMA */
         .mensaje {
             padding: 12px;
             margin-bottom: 15px;
-            border-radius: 5px;
+            border-radius: 6px;
+            font-size: 14px;
         }
 
         .success {
@@ -129,22 +213,41 @@
             color: #721c24;
         }
 
+        /* SIN SOLICITUDES */
         .sin-solicitudes {
             text-align: center;
             padding: 25px;
-            color: #666;
+            color: #666666;
         }
 
+        /* SIN DOCUMENTOS */
         .sin-documentos {
-            color: #888;
+            color: #888888;
             font-size: 13px;
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 600px) {
+            body {
+                padding: 12px;
+            }
+
+            .contenedor {
+                padding: 16px;
+            }
+
+            h1 {
+                font-size: 23px;
+            }
         }
     </style>
 </head>
 
 <body>
+
     <div class="contenedor">
 
+        <!-- VOLVER AL PANEL -->
         <a class="volver" href="/admin_lobby">
             ← Volver al panel
         </a>
@@ -170,6 +273,7 @@
         <div class="tabla-contenedor">
 
             <table>
+
                 <thead>
                     <tr>
                         <th>ID</th>
@@ -202,7 +306,7 @@
                             </td>
 
                             <td>
-                               {{ solicitud.nombre_tramite }}
+                                {{ solicitud.nombre_tramite }}
                             </td>
 
                             <td>
@@ -224,10 +328,9 @@
                                             class="ver-documento"
                                             href="{{ url_for('admin.ver_documento', documento_id=documento.id) }}"
                                             target="_blank"
-                                            rel="noopener noreferrer">
-
+                                            rel="noopener noreferrer"
+                                        >
                                             📄 Ver PDF
-
                                         </a>
 
                                         <br>
@@ -255,12 +358,14 @@
 
                                 <form
                                     method="POST"
-                                    action="{{ url_for('admin.solicitudes') }}">
+                                    action="{{ url_for('admin.solicitudes') }}"
+                                >
 
                                     <input
                                         type="hidden"
                                         name="solicitud_id"
-                                        value="{{ solicitud.id }}">
+                                        value="{{ solicitud.id }}"
+                                    >
 
                                     <select name="estado" required>
 
@@ -270,10 +375,9 @@
                                                 value="{{ valor }}"
                                                 {% if solicitud.estado == valor %}
                                                     selected
-                                                {% endif %}>
-
+                                                {% endif %}
+                                            >
                                                 {{ texto }}
-
                                             </option>
 
                                         {% endfor %}
@@ -301,10 +405,12 @@
                     {% endfor %}
 
                 </tbody>
+
             </table>
 
         </div>
 
     </div>
+
 </body>
 </html>
